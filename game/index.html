@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the Mountain Calls: an ASCII roguelike</title>
+<style>
+  :root {
+    --bg: #0d1015;
+    --panel: #141922;
+    --line: #232b38;
+    --ink: #cfd8e3;
+    --muted: #6b7688;
+    --amber: #ffb84d;
+    --green: #7fe7c4;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: "Cascadia Mono", "Cascadia Code", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    height: 100vh;
+    overflow: hidden;
+  }
+  header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding: 10px 18px 6px; border-bottom: 1px solid var(--line);
+  }
+  h1 { margin: 0; font-size: 18px; letter-spacing: 0.22em; color: var(--amber); font-weight: 700; }
+  .tagline { margin: 0; color: var(--muted); font-size: 12px; letter-spacing: 0.08em; }
+  #region-label { color: var(--green); font-size: 12px; letter-spacing: 0.12em; }
+  main { display: flex; min-height: 0; padding: 10px 18px; gap: 18px; }
+  #stage { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+  #mapframe { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  #map {
+    margin: 0; font-size: 16px; line-height: 1.16; letter-spacing: 0.05em;
+    color: var(--ink); background: #0a0d12; border: 1px solid var(--line);
+    padding: 14px 16px; border-radius: 6px; overflow: hidden;
+  }
+  #legend {
+    margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 14px;
+    color: var(--muted); font-size: 11px;
+  }
+  #legend .cell i { font-style: normal; }
+  #keys { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 11px; }
+  #keys b { color: var(--ink); }
+  #panel {
+    flex: 0 0 372px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+    padding: 10px 12px; font-size: 12px; overflow: hidden; display: flex; flex-direction: column; gap: 8px;
+  }
+  .block h2 { margin: 0 0 4px; font-size: 10px; letter-spacing: 0.2em; color: var(--muted); font-weight: 600; }
+  .block { border-bottom: 1px dashed var(--line); padding-bottom: 6px; }
+  .block:last-child { border-bottom: 0; }
+  .grid2 { display: grid; grid-template-columns: 54px 1fr; row-gap: 2px; column-gap: 6px; }
+  .label { color: var(--muted); }
+  .value { color: var(--ink); }
+  .quest-title { margin: 0; color: var(--amber); font-weight: 700; }
+  .clue { margin: 3px 0; color: var(--green); font-style: italic; }
+  .stage { margin: 0; color: var(--ink); }
+  .muted { color: var(--muted); }
+  .warn { color: #ef6f6c; margin: 3px 0 0; }
+  .vitals p { margin: 2px 0; }
+  .hpbar { color: #ef6f6c; }
+  .stbar { color: #64b5f6; }
+  ul { margin: 0; padding-left: 0; list-style: none; }
+  li { margin: 1px 0; }
+  .gear-glyph { color: var(--amber); display: inline-block; width: 1.2em; }
+  .foe-glyph { color: #ef6f6c; display: inline-block; width: 1.2em; }
+  .log ol { margin: 0; padding-left: 0; list-style: none; color: var(--ink); }
+  .log li { opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log li:last-child { color: var(--amber); opacity: 1; }
+  footer {
+    display: flex; justify-content: space-between; gap: 12px; padding: 6px 18px 8px;
+    border-top: 1px solid var(--line); color: var(--muted); font-size: 11px;
+  }
+  #buttons { display: flex; gap: 6px; margin-top: 8px; }
+  #buttons button {
+    font: inherit; font-size: 11px; color: var(--ink); background: #1b2230;
+    border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; cursor: pointer;
+  }
+  #buttons button:hover { border-color: var(--amber); color: var(--amber); }
+  #veil {
+    position: fixed; inset: 0; background: rgba(8, 10, 14, 0.82); backdrop-filter: blur(2px);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #veil[hidden] { display: none; }
+  .endcard {
+    width: 520px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 22px 26px; text-align: center;
+  }
+  .endcard h1 { font-size: 20px; letter-spacing: 0.18em; margin-bottom: 8px; }
+  .endcard.lost h1 { color: #ef6f6c; }
+  .endcard.won h1 { color: var(--green); }
+  .endline { color: var(--muted); margin: 0 0 14px; font-size: 12px; }
+  .endcard dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; text-align: left; margin: 0 0 14px; font-size: 12px; }
+  .endcard dl div { display: contents; }
+  .endcard dt { color: var(--muted); }
+  .endcard dd { margin: 0; text-align: right; color: var(--ink); }
+  .again { color: var(--muted); font-size: 12px; margin: 0; }
+  .again b { color: var(--amber); }
+  /* Map colours */
+  .rock { color: #3d4757; }
+  .floor { color: #7d8a9d; }
+  .peak { color: #cfd8e3; }
+  .stream { color: #4dd0e1; }
+  .chasm { color: #556274; }
+  .mist { color: #b39ddb; }
+  .gate { color: #64b5f6; }
+  .shrine { color: #b8e986; }
+  .quest { color: var(--green); }
+  .clue { color: #f2c94c; }
+  .item { color: #f78fb3; }
+  .gold { color: #f2c94c; }
+  .rubble { color: #8d6e63; }
+  .crack { color: #a1887f; }
+  .hero { color: var(--amber); font-weight: 700; }
+  .foe { color: #ef6f6c; }
+  .dread { color: #c792ea; }
+  .empty { color: transparent; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>WHEN THE MOUNTAIN CALLS</h1>
+    <p class="tagline">an ASCII roguelike of nine reaches, one quest and the way back</p>
+  </div>
+  <span id="region-label">Region 1 / 9</span>
+</header>
+<main>
+  <section id="stage">
+    <div id="mapframe"><pre id="map" aria-label="The mountain pass"></pre></div>
+    <div id="legend"></div>
+    <div id="keys"></div>
+    <div id="buttons">
+      <button data-action="guard">Guard (G)</button>
+      <button data-action="power">Heavy blow (X)</button>
+      <button data-action="potion">Tonic (P)</button>
+      <button data-action="wait">Wait (.)</button>
+    </div>
+  </section>
+  <aside id="panel"></aside>
+</main>
+<footer>
+  <span>ASCII drawn by hand in monospace · no external art · font: Cascadia Mono / system monospace</span>
+  <span>Seeded pass · keyboard turns · one quest a seed</span>
+</footer>
+<div id="veil" hidden></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
